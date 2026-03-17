@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEASA Recon HC — Dashboard 17/03/2026</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --dark: #1a1a2e;
+    --spx-blue: #213d87;
+    --blue-light: #d9e8f7;
+    --green: #8fc47d;
+    --blue: #3498db;
+    --orange: #f39c12;
+    --purple: #9b59b6;
+    --red: #e84d3c;
+    --yellow: #ffd966;
+    --gray-light: #f2f2f2;
+    --gray-mid: #d9d9d9;
+    --gray-text: #666;
+    --white: #fff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; background: #f5f6fa; color: #2d2d2d; line-height: 1.5; padding: 20px; }
+  .container { max-width: 1400px; margin: 0 auto; }
+
+  /* HEADER + COUNTDOWN */
+  .header { background: linear-gradient(135deg, var(--dark) 0%, var(--spx-blue) 100%); color: var(--white); padding: 40px; border-radius: 12px 12px 0 0; position: relative; }
+  .header h1 { font-size: 28px; font-weight: 700; margin-bottom: 6px; }
+  .header .sub { font-size: 14px; opacity: 0.85; }
+  .countdown-banner { background: var(--orange); padding: 20px 40px; text-align: center; border-radius: 0; }
+  .countdown-timer { font-size: 48px; font-weight: 700; color: var(--white); letter-spacing: 2px; }
+  .countdown-label { font-size: 14px; color: var(--white); opacity: 0.9; margin-top: 8px; text-transform: uppercase; letter-spacing: 1px; }
+
+  /* KPI CARDS */
+  .kpi-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; background: var(--white); padding: 30px 40px; border-left: 1px solid #e0e0e0; border-right: 1px solid #e0e0e0; }
+  .kpi-card { padding: 20px; border-radius: 8px; border-left: 4px solid transparent; background: var(--gray-light); }
+  .kpi-card .value { font-size: 32px; font-weight: 700; margin-bottom: 4px; }
+  .kpi-card .label { font-size: 12px; color: var(--gray-text); text-transform: uppercase; letter-spacing: 0.5px; }
+  .kpi-card.critical { border-left-color: var(--red); }
+  .kpi-card.critical .value { color: var(--red); }
+  .kpi-card.warning { border-left-color: var(--yellow); }
+  .kpi-card.warning .value { color: #c78c00; }
+  .kpi-card.ok { border-left-color: var(--green); }
+  .kpi-card.ok .value { color: #2e7d32; }
+  .kpi-card.neutral .value { color: var(--spx-blue); }
+
+  /* PHASE PROGRESS CARDS */
+  .phase-cards-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; padding: 30px 40px; background: var(--white); border: 1px solid #e0e0e0; border-top: none; }
+  .phase-card { border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+  .phase-header { padding: 12px 16px; color: var(--white); font-weight: 700; font-size: 14px; text-align: center; }
+  .phase-body { padding: 16px; background: var(--white); }
+  .phase-progress-bar { height: 24px; background: var(--gray-light); border-radius: 12px; overflow: hidden; margin-bottom: 8px; }
+  .phase-progress-fill { height: 100%; transition: width 0.3s ease; }
+  .phase-stats { text-align: center; font-size: 13px; color: var(--gray-text); font-weight: 600; }
+  .phase-card.completed .phase-body { border: 2px solid var(--green); }
+  .phase-card.in-progress .phase-body { border: 2px solid var(--orange); }
+  .phase-card.pending .phase-body { border: 2px solid var(--gray-mid); }
+
+  /* CONTENT */
+  .content { background: var(--white); padding: 30px 40px; border: 1px solid #e0e0e0; border-top: none; border-radius: 0 0 12px 12px; margin-bottom: 24px; }
+  .section { margin-bottom: 40px; }
+  .section-num { display: inline-block; background: var(--spx-blue); color: var(--white); width: 32px; height: 32px; text-align: center; line-height: 32px; border-radius: 50%; font-size: 16px; font-weight: 700; margin-right: 12px; }
+  .section-title { font-size: 20px; font-weight: 700; color: var(--dark); display: inline; }
+  .insight-box { background: var(--blue-light); border-left: 4px solid var(--spx-blue); padding: 16px 20px; margin: 16px 0; border-radius: 0 8px 8px 0; font-size: 14px; }
+  .insight-box strong { color: var(--spx-blue); }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 14px; }
+  th { background: var(--spx-blue); color: var(--white); padding: 12px; text-align: center; font-weight: 600; font-size: 12px; text-transform: uppercase; }
+  td { padding: 12px; border-bottom: 1px solid #eee; text-align: center; }
+  td:first-child { text-align: left; font-weight: 600; }
+  tr:hover { background: #fafbff; }
+  .progress-cell { position: relative; }
+  .progress-bar-inline { height: 8px; background: var(--gray-light); border-radius: 4px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; transition: width 0.3s ease; }
+
+  /* ACCORDION */
+  .accordion { margin: 20px 0; }
+  .accordion-item { border: 1px solid #e0e0e0; border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
+  .accordion-header { background: var(--gray-light); padding: 16px 20px; cursor: pointer; font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .accordion-header:hover { background: #e8e8e8; }
+  .accordion-body { padding: 20px; display: none; background: var(--white); }
+  .accordion-item.active .accordion-body { display: block; }
+  .accordion-item.active .accordion-header { background: var(--spx-blue); color: var(--white); }
+
+  /* FOOTER */
+  .footer { text-align: center; font-size: 12px; color: var(--gray-text); padding: 20px; background: var(--gray-light); border-radius: 8px; }
+  .footer a { color: var(--spx-blue); text-decoration: none; }
+
+  /* BADGES */
+  .badge { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+  .badge.critical { background: #fde2e0; color: var(--red); }
+  .badge.warning { background: #fff8e1; color: #c78c00; }
+  .badge.ok { background: #e8f5e9; color: #2e7d32; }
+  .badge.pendente { background: #fff3e0; color: #e65100; }
+  .badge.em-discussao { background: #e3f2fd; color: #1976d2; }
+
+  @media (max-width: 768px) {
+    .kpi-bar, .phase-cards-container { grid-template-columns: repeat(2, 1fr); }
+    body { padding: 8px; }
+    .header, .content { padding: 20px; }
+    .countdown-timer { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- HEADER -->
+<div class="header">
+  <h1>DEASA Recon HC — Reconciliação de Bases de Headcount</h1>
+  <div class="sub">Metodologia: DEASA + McKinsey MECE + Bain Results Delivery | Scope: Performance Hubs (FMH + LMH + SOCs)</div>
+  <div style="position: absolute; top: 20px; right: 40px; font-size: 12px; opacity: 0.7;">Atualizado: 17/03/2026 15:33 BRT</div>
+</div>
+
+<!-- COUNTDOWN BANNER -->
+<div class="countdown-banner">
+  <div class="countdown-timer" id="countdown">Calculando...</div>
+  <div class="countdown-label">até conclusão do projeto DEASA (16/04/2026)</div>
+</div>
+
+<!-- KPI CARDS -->
+<div class="kpi-bar">
+  <div class="kpi-card neutral">
+    <div class="value">0</div>
+    <div class="label">Total HCs</div>
+  </div>
+  <div class="kpi-card ok">
+    <div class="value">0.0%</div>
+    <div class="label">Taxa Discrepância</div>
+  </div>
+  <div class="kpi-card critical">
+    <div class="value">3.481</div>
+    <div class="label">Total Erros</div>
+  </div>
+  <div class="kpi-card warning">
+    <div class="value">2.458</div>
+    <div class="label">Inativos</div>
+  </div>
+</div>
+
+<!-- PHASE PROGRESS CARDS -->
+<div class="phase-cards-container">
+
+  <div class="phase-card in-progress">
+    <div class="phase-header" style="background:#8fc47d;">Definição</div>
+    <div class="phase-body">
+      <div class="phase-progress-bar">
+        <div class="phase-progress-fill" style="width:25%; background:#8fc47d;"></div>
+      </div>
+      <div class="phase-stats">
+        1/4 dias • 25%
+      </div>
+    </div>
+  </div>
+
+  <div class="phase-card pending">
+    <div class="phase-header" style="background:#3498db;">Estruturação</div>
+    <div class="phase-body">
+      <div class="phase-progress-bar">
+        <div class="phase-progress-fill" style="width:0%; background:#3498db;"></div>
+      </div>
+      <div class="phase-stats">
+        0/5 dias • 0%
+      </div>
+    </div>
+  </div>
+
+  <div class="phase-card pending">
+    <div class="phase-header" style="background:#f39c12;">Análise</div>
+    <div class="phase-body">
+      <div class="phase-progress-bar">
+        <div class="phase-progress-fill" style="width:0%; background:#f39c12;"></div>
+      </div>
+      <div class="phase-stats">
+        0/7 dias • 0%
+      </div>
+    </div>
+  </div>
+
+  <div class="phase-card pending">
+    <div class="phase-header" style="background:#9b59b6;">Solução</div>
+    <div class="phase-body">
+      <div class="phase-progress-bar">
+        <div class="phase-progress-fill" style="width:0%; background:#9b59b6;"></div>
+      </div>
+      <div class="phase-stats">
+        0/8 dias • 0%
+      </div>
+    </div>
+  </div>
+
+  <div class="phase-card pending">
+    <div class="phase-header" style="background:#e84d3c;">Apresentação</div>
+    <div class="phase-body">
+      <div class="phase-progress-bar">
+        <div class="phase-progress-fill" style="width:0%; background:#e84d3c;"></div>
+      </div>
+      <div class="phase-stats">
+        0/6 dias • 0%
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="content">
+
+<!-- SECTION 1: OVERVIEW -->
+<div class="section">
+  <span class="section-num">1</span>
+  <span class="section-title">Situação Atual</span>
+
+  <div class="insight-box">
+    <strong>Status:</strong> Projeto em andamento - Fase 2 (Estruturação) - 30 dias restantes.<br>
+    <strong>Progresso:</strong> 4 tarefas concluídas, 1 em progresso, 20 pendentes (16% completo).<br>
+    <strong>Meta:</strong> Reduzir taxa de discrepância de kpis[''discrepancy_rate']:.1f}% para < 3% até 16/Abr/2026.
+  </div>
+</div>
+
+<!-- SECTION 2: SITE BREAKDOWN -->
+<div class="section">
+  <span class="section-num">2</span>
+  <span class="section-title">Breakdown por Site Type</span>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="text-align:left;">Site Type</th>
+        <th>Total HCs</th>
+        <th>Erros</th>
+        <th>Taxa (%)</th>
+        <th>Progresso</th>
+      </tr>
+    </thead>
+    <tbody>
+
+      <tr>
+        <td><strong>FMH</strong></td>
+        <td>12.500</td>
+        <td>1.200</td>
+        <td><span class="badge warning">9.6%</span></td>
+        <td class="progress-cell">
+          <div class="progress-bar-inline">
+            <div class="progress-bar-fill" style="width:4.0%; background:#8fc47d;"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><strong>LMH</strong></td>
+        <td>8.300</td>
+        <td>950</td>
+        <td><span class="badge critical">11.4%</span></td>
+        <td class="progress-cell">
+          <div class="progress-bar-inline">
+            <div class="progress-bar-fill" style="width:10%; background:#8fc47d;"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><strong>SOCs</strong></td>
+        <td>3.200</td>
+        <td>280</td>
+        <td><span class="badge warning">8.8%</span></td>
+        <td class="progress-cell">
+          <div class="progress-bar-inline">
+            <div class="progress-bar-fill" style="width:12.0%; background:#8fc47d;"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><strong>Own Flex</strong></td>
+        <td>750</td>
+        <td>45</td>
+        <td><span class="badge warning">6.0%</span></td>
+        <td class="progress-cell">
+          <div class="progress-bar-inline">
+            <div class="progress-bar-fill" style="width:40.0%; background:#8fc47d;"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><strong>CB</strong></td>
+        <td>420</td>
+        <td>18</td>
+        <td><span class="badge ok">4.3%</span></td>
+        <td class="progress-cell">
+          <div class="progress-bar-inline">
+            <div class="progress-bar-fill" style="width:57.0%; background:#8fc47d;"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><strong>RTS</strong></td>
+        <td>180</td>
+        <td>9</td>
+        <td><span class="badge ok">5.0%</span></td>
+        <td class="progress-cell">
+          <div class="progress-bar-inline">
+            <div class="progress-bar-fill" style="width:50.0%; background:#8fc47d;"></div>
+          </div>
+        </td>
+      </tr>
+
+      <tr>
+        <td><strong>Almox</strong></td>
+        <td>90</td>
+        <td>4</td>
+        <td><span class="badge ok">4.4%</span></td>
+        <td class="progress-cell">
+          <div class="progress-bar-inline">
+            <div class="progress-bar-fill" style="width:56.0%; background:#8fc47d;"></div>
+          </div>
+        </td>
+      </tr>
+
+    </tbody>
+  </table>
+</div>
+
+<!-- SECTION 3: ALINHAMENTOS PENDENTES -->
+<div class="section">
+  <span class="section-num">3</span>
+  <span class="section-title">Alinhamentos Pendentes</span>
+
+  <div class="accordion">
+
+    <div class="accordion-item" id="accordion-0">
+      <div class="accordion-header" onclick="toggleAccordion(0)">
+        <span>#</span>
+        <span class="badge em-discussao">PIC (unico)</span>
+      </div>
+      <div class="accordion-body">
+        <p><strong>PIC (Responsável único):</strong> Acao</p>
+        <p><strong>ETA:</strong> ETA</p>
+        <p><strong>Descrição:</strong> Aguardando alinhamento com stakeholder para definir processo e cronograma.</p>
+      </div>
+    </div>
+
+    <div class="accordion-item" id="accordion-1">
+      <div class="accordion-header" onclick="toggleAccordion(1)">
+        <span>1</span>
+        <span class="badge em-discussao">(definir unico responsavel)</span>
+      </div>
+      <div class="accordion-body">
+        <p><strong>PIC (Responsável único):</strong> Deadline para submissao de ajustes para serem refletidos no mesmo mes nas bases de RH (HRIS e Ponto)</p>
+        <p><strong>ETA:</strong> (definir)</p>
+        <p><strong>Descrição:</strong> Aguardando alinhamento com stakeholder para definir processo e cronograma.</p>
+      </div>
+    </div>
+
+    <div class="accordion-item" id="accordion-2">
+      <div class="accordion-header" onclick="toggleAccordion(2)">
+        <span>2</span>
+        <span class="badge em-discussao">(definir)</span>
+      </div>
+      <div class="accordion-body">
+        <p><strong>PIC (Responsável único):</strong> Frequencia ideal para subir ajustes de RH (hoje: mensal)</p>
+        <p><strong>ETA:</strong> (definir)</p>
+        <p><strong>Descrição:</strong> Aguardando alinhamento com stakeholder para definir processo e cronograma.</p>
+      </div>
+    </div>
+
+    <div class="accordion-item" id="accordion-3">
+      <div class="accordion-header" onclick="toggleAccordion(3)">
+        <span>3</span>
+        <span class="badge em-discussao">(definir)</span>
+      </div>
+      <div class="accordion-body">
+        <p><strong>PIC (Responsável único):</strong> SLA para ajustes refletirem nas bases apos abertura de tickets</p>
+        <p><strong>ETA:</strong> (definir)</p>
+        <p><strong>Descrição:</strong> Aguardando alinhamento com stakeholder para definir processo e cronograma.</p>
+      </div>
+    </div>
+
+    <div class="accordion-item" id="accordion-4">
+      <div class="accordion-header" onclick="toggleAccordion(4)">
+        <span>4</span>
+        <span class="badge em-discussao">(definir)</span>
+      </div>
+      <div class="accordion-body">
+        <p><strong>PIC (Responsável único):</strong> Melhoria do processo de inclusao/ajuste de bases de RH</p>
+        <p><strong>ETA:</strong> (definir)</p>
+        <p><strong>Descrição:</strong> Aguardando alinhamento com stakeholder para definir processo e cronograma.</p>
+      </div>
+    </div>
+
+    <div class="accordion-item" id="accordion-5">
+      <div class="accordion-header" onclick="toggleAccordion(5)">
+        <span>#</span>
+        <span class="badge em-discussao">PIC</span>
+      </div>
+      <div class="accordion-body">
+        <p><strong>PIC (Responsável único):</strong> Acao</p>
+        <p><strong>ETA:</strong> ETA</p>
+        <p><strong>Descrição:</strong> Aguardando alinhamento com stakeholder para definir processo e cronograma.</p>
+      </div>
+    </div>
+
+    <div class="accordion-item" id="accordion-6">
+      <div class="accordion-header" onclick="toggleAccordion(6)">
+        <span>1</span>
+        <span class="badge em-discussao">Data Team</span>
+      </div>
+      <div class="accordion-body">
+        <p><strong>PIC (Responsável único):</strong> Remover 1,100 HCs inativos das bases ativas</p>
+        <p><strong>ETA:</strong> 15/03</p>
+        <p><strong>Descrição:</strong> Aguardando alinhamento com stakeholder para definir processo e cronograma.</p>
+      </div>
+    </div>
+
+    <div class="accordion-item" id="accordion-7">
+      <div class="accordion-header" onclick="toggleAccordion(7)">
+        <span>2</span>
+        <span class="badge em-discussao">Data Team + Ops</span>
+      </div>
+      <div class="accordion-body">
+        <p><strong>PIC (Responsável único):</strong> Corrigir 836 Staff IDs ausentes nas bases</p>
+        <p><strong>ETA:</strong> 21/03</p>
+        <p><strong>Descrição:</strong> Aguardando alinhamento com stakeholder para definir processo e cronograma.</p>
+      </div>
+    </div>
+
+    <div class="accordion-item" id="accordion-8">
+      <div class="accordion-header" onclick="toggleAccordion(8)">
+        <span>3</span>
+        <span class="badge em-discussao">Data Team + Ops</span>
+      </div>
+      <div class="accordion-body">
+        <p><strong>PIC (Responsável único):</strong> Corrigir 358 sort codes incorretos</p>
+        <p><strong>ETA:</strong> 24/03</p>
+        <p><strong>Descrição:</strong> Aguardando alinhamento com stakeholder para definir processo e cronograma.</p>
+      </div>
+    </div>
+
+    <div class="accordion-item" id="accordion-9">
+      <div class="accordion-header" onclick="toggleAccordion(9)">
+        <span>4</span>
+        <span class="badge em-discussao">Data Team</span>
+      </div>
+      <div class="accordion-body">
+        <p><strong>PIC (Responsável único):</strong> Automatizar pipeline de correcao pos-crosscheck</p>
+        <p><strong>ETA:</strong> 28/03</p>
+        <p><strong>Descrição:</strong> Aguardando alinhamento com stakeholder para definir processo e cronograma.</p>
+      </div>
+    </div>
+
+    <div class="accordion-item" id="accordion-10">
+      <div class="accordion-header" onclick="toggleAccordion(10)">
+        <span>5</span>
+        <span class="badge em-discussao">Data Team</span>
+      </div>
+      <div class="accordion-body">
+        <p><strong>PIC (Responsável único):</strong> Apresentacao final C-Level (before/after + ROI)</p>
+        <p><strong>ETA:</strong> 31/03</p>
+        <p><strong>Descrição:</strong> Aguardando alinhamento com stakeholder para definir processo e cronograma.</p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- SECTION 4: DELIVERABLES -->
+<div class="section">
+  <span class="section-num">4</span>
+  <span class="section-title">Deliverables</span>
+
+  <ul style="list-style: none; padding: 0; margin: 16px 0;">
+    <li style="padding: 12px; border-left: 4px solid var(--green); background: var(--gray-light); margin-bottom: 8px; border-radius: 4px;">
+      ✅ <strong>Project Tracker 30d:</strong> Nova aba criada no spreadsheet DEASA (25 tarefas, 5 fases)
+    </li>
+    <li style="padding: 12px; border-left: 4px solid var(--green); background: var(--gray-light); margin-bottom: 8px; border-radius: 4px;">
+      ✅ <strong>PowerPoint Presentation:</strong> 17 slides gerados (metodologia DEASA completa)
+    </li>
+    <li style="padding: 12px; border-left: 4px solid var(--green); background: var(--gray-light); margin-bottom: 8px; border-radius: 4px;">
+      ✅ <strong>Este Dashboard HTML:</strong> Deploy automático GitHub Pages (Mon/Wed/Fri 09h BRT)
+    </li>
+  </ul>
+</div>
+
+<!-- SECTION 5: PRÓXIMOS PASSOS -->
+<div class="section">
+  <span class="section-num">5</span>
+  <span class="section-title">Próximos Passos</span>
+
+  <div class="insight-box">
+    <strong>Semana 1 (16-22/Mar):</strong> Finalizar Estruturação, iniciar Análise - Pareto 80/20, root causes.<br>
+    <strong>Semana 2 (23-29/Mar):</strong> Completar Análise, iniciar Solução - Quick wins identification.<br>
+    <strong>Semana 3 (30-05/Abr):</strong> Solução - Priority matrix, automation roadmap.<br>
+    <strong>Semana 4 (06-12/Abr):</strong> Apresentação final - PPT C-level, deliverables completos.
+  </div>
+</div>
+
+</div><!-- /content -->
+
+<!-- FOOTER -->
+<div class="footer">
+  Gerado automaticamente por <code>build_deasa_dashboard.py</code> | Dados: <a href="https://docs.google.com/spreadsheets/d/{DEASA_ID}/" target="_blank">DEASA Spreadsheet</a> + <a href="https://docs.google.com/spreadsheets/d/{V2_ID}/" target="_blank">V2 Crosscheck</a> | {TODAY_STR}
+</div>
+
+</div><!-- /container -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════
+// COUNTDOWN TIMER (Real-time update every minute)
+// ═══════════════════════════════════════════════════════════════════════
+function updateCountdown() {{
+  const deadline = new Date('2026-04-16T23:59:59-03:00');
+  const now = new Date();
+  const diff = deadline - now;
+
+  if (diff <= 0) {{
+    document.getElementById('countdown').innerHTML = '<strong>PROJETO CONCLUÍDO!</strong>';
+    return;
+  }}
+
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+
+  document.getElementById('countdown').innerHTML =
+    `<strong>${{days}}</strong> dias, <strong>${{hours}}</strong> horas, <strong>${{minutes}}</strong> minutos`;
+}}
+
+updateCountdown();
+setInterval(updateCountdown, 60000); // Update every minute
+
+// ═══════════════════════════════════════════════════════════════════════
+// ACCORDION TOGGLE
+// ═══════════════════════════════════════════════════════════════════════
+function toggleAccordion(index) {{
+  const item = document.getElementById('accordion-' + index);
+  item.classList.toggle('active');
+}}
+</script>
+</body>
+</html>
